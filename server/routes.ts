@@ -20,16 +20,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const authMiddleware = isDev ? [] : [authenticateAdmin];
   const optionalAuthMiddleware = isDev ? [] : [authenticateAdmin];
 
-  // Middleware to check Supabase configuration
-  const checkSupabaseConfig = (_req: any, res: any, next: any) => {
+  // Middleware to check Supabase configuration for all API routes
+  app.use("/api/", (_req: any, res: any, next: any) => {
     if (!hasSupabaseConfig) {
       return res.status(SUPABASE_ERROR.status).json({ error: SUPABASE_ERROR.message });
     }
     next();
-  };
+  });
 
   // Dashboard stats
-  app.get("/api/stats", checkSupabaseConfig, ...authMiddleware, async (req, res) => {
+  app.get("/api/stats", ...authMiddleware, async (req, res) => {
     try {
       const stats = await storage.getDashboardStats();
       res.json(stats);
