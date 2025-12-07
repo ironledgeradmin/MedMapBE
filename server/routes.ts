@@ -29,7 +29,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
 
   // Dashboard stats
-  app.get("/api/stats", ...authMiddleware, async (req, res) => {
+  app.get("/api/stats", checkSupabaseConfig, ...authMiddleware, async (req, res) => {
     try {
       const stats = await storage.getDashboardStats();
       res.json(stats);
