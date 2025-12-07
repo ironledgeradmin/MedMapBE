@@ -19,27 +19,20 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      // If Supabase config wasn't set at build time, try to fetch it from the server
+      console.log('Attempting login with email:', email);
+
+      // Check if Supabase is properly configured
       if (!isSupabaseConfigured) {
-        console.log('Supabase not configured, fetching config from server...');
-        try {
-          const configResponse = await fetch('/api/config');
-          const config = await configResponse.json();
+        console.log('Supabase not configured at build time, checking server...');
+        const config = await fetchSupabaseConfig();
 
-          if (!config.supabaseUrl || !config.supabaseAnonKey) {
-            throw new Error('Server did not provide Supabase configuration');
-          }
-
-          console.log('Supabase config received from server');
-        } catch (configError: any) {
+        if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
           throw new Error(
-            'Unable to initialize Supabase. Please ensure VITE_SUPABASE_URL and ' +
-            'VITE_SUPABASE_ANON_KEY are configured. Error: ' + configError.message
+            'Supabase is not configured. Please ensure VITE_SUPABASE_URL and ' +
+            'VITE_SUPABASE_ANON_KEY environment variables are set and the application is rebuilt.'
           );
         }
       }
-
-      console.log('Attempting login with email:', email);
 
       // Add a timeout to prevent hanging indefinitely
       const signInPromise = supabase.auth.signInWithPassword({
