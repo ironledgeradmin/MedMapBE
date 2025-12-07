@@ -17,6 +17,14 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: false }));
 
+// Expose Supabase config to client (public, non-secret keys only)
+app.get("/api/config", (_req, res) => {
+  res.json({
+    supabaseUrl: process.env.SUPABASE_URL,
+    supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+  });
+});
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
