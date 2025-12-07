@@ -19,6 +19,14 @@ export default function Login() {
     setIsLoading(true);
 
     try {
+      // Check if Supabase is properly configured
+      if (!isSupabaseConfigured) {
+        throw new Error(
+          'Supabase is not configured. Please ensure VITE_SUPABASE_URL and ' +
+          'VITE_SUPABASE_ANON_KEY environment variables are set and the app is rebuilt.'
+        );
+      }
+
       console.log('Attempting login with email:', email);
 
       // Add a timeout to prevent hanging indefinitely
