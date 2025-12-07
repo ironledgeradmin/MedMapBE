@@ -3,8 +3,25 @@ import { createClient } from "@supabase/supabase-js";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+
 if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error("Missing Supabase environment variables");
+  console.warn('Supabase environment variables not set at build time');
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(
+  supabaseUrl || 'https://placeholder.supabase.co',
+  supabaseAnonKey || 'placeholder-anon-key'
+);
+
+// Function to fetch server-side config if needed
+export const fetchSupabaseConfig = async () => {
+  try {
+    const response = await fetch('/api/config');
+    const config = await response.json();
+    return config;
+  } catch (err) {
+    console.error('Failed to fetch Supabase config:', err);
+    return null;
+  }
+};

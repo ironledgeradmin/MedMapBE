@@ -5,7 +5,13 @@ import { Express } from 'express';
 import { Server as HTTPServer } from 'http';
 import selfsigned from 'selfsigned';
 
-export async function createSecureServer(app: Express, httpServer: HTTPServer): Promise<https.Server> {
+export async function createSecureServer(app: Express, httpServer: HTTPServer): Promise<HTTPServer | https.Server> {
+  // In development, use plain HTTP for easier debugging and proxy compatibility
+  if (process.env.NODE_ENV === 'development') {
+    return httpServer;
+  }
+
+  // In production, use HTTPS
   const certDir = path.join(process.cwd(), 'server');
   const keyPath = path.join(certDir, 'server.key');
   const certPath = path.join(certDir, 'server.crt');
