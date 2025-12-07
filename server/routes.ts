@@ -4,12 +4,29 @@ import { storage } from "./storage";
 import { updateDoctorStatusSchema, updateAppointmentStatusSchema } from "@shared/schema";
 import { authenticateAdmin } from "./middleware/auth";
 
+const SUPABASE_ERROR = {
+  status: 503,
+  message: "Database connection not configured. Please set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY environment variables.",
+};
+
+const hasSupabaseConfig = Boolean(
+  process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Apply authentication middleware to all admin API routes
   // In development, we'll skip auth for easier testing
   const isDev = process.env.NODE_ENV === "development";
   const authMiddleware = isDev ? [] : [authenticateAdmin];
   const optionalAuthMiddleware = isDev ? [] : [authenticateAdmin];
+
+  // Middleware to check Supabase configuration
+  const checkSupabaseConfig = (_req: any, res: any, next: any) => {
+    if (!hasSupabaseConfig) {
+      return res.status(SUPABASE_ERROR.status).json({ error: SUPABASE_ERROR.message });
+    }
+    next();
+  };
 
   // Dashboard stats
   app.get("/api/stats", ...authMiddleware, async (req, res) => {
