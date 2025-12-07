@@ -19,37 +19,64 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      console.log('Attempting login with email:', email);
+
+      // Add a timeout to prevent hanging indefinitely
+      const signInPromise = supabase.auth.signInWithPassword({
         email,
         password,
       });
 
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Sign in request timed out. Please check your connection and try again.')), 15000)
+      );
+
+      const { data, error } = await Promise.race([
+        signInPromise,
+        timeoutPromise
+      ]) as any;
+
       if (error) {
+        console.error('Sign in error:', error);
         setError(error.message);
         return;
       }
 
-      if (data.user) {
-        const { data: profile } = await supabase
+      if (data?.user) {
+        console.log('Sign in successful, fetching profile...');
+
+        const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("role")
           .eq("id", data.user.id)
           .single();
 
+        if (profileError) {
+          console.warn('Profile fetch error:', profileError);
+          setError("Failed to fetch user profile");
+          return;
+        }
+
         if (profile?.role !== "admin") {
+          console.log('User is not an admin');
           await supabase.auth.signOut();
           setError("Only administrators can access this dashboard");
           return;
         }
 
+        console.log('Login successful, redirecting...');
         toast({
           title: "Login successful",
           description: "Welcome back!",
         });
 
-        window.location.href = "/";
+        // Use a small delay before redirect to ensure toast shows
+        setTimeout(() => {
+          window.location.href = "/";
+        }, 300);
       }
     } catch (err: any) {
+      console.error('Login error:', err);
       setError(err.message || "An error occurred during login");
     } finally {
       setIsLoading(false);
