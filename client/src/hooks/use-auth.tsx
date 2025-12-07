@@ -28,27 +28,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const initAuth = async () => {
       try {
-        // Set a longer timeout for auth initialization (15 seconds)
-        // This allows for network latency to Supabase
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Auth initialization timeout after 15s')), 15000)
-        );
+        console.log('Starting auth initialization...');
 
-        const sessionPromise = supabase.auth.getSession();
-        const { data: { session } } = await Promise.race([sessionPromise, timeoutPromise]) as any;
+        // Try to get session with a timeout of 20 seconds
+        // Network requests to Supabase can be slow due to geographic distance
+        const getSessionWithTimeout = async () => {
+          return Promise.race([
+            supabase.auth.getSession(),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('Auth check timeout')), 20000)
+            )
+          ]);
+        };
+
+        const { data: { session } } = await getSessionWithTimeout() as any;
 
         if (!isMounted) return;
 
+        console.log('Session check completed:', session ? 'authenticated' : 'not authenticated');
         setSession(session);
         setUser(session?.user ?? null);
 
         if (session?.user) {
           try {
-            const { data: profileData } = await supabase
+            console.log('Fetching profile for user:', session.user.id);
+            const { data: profileData, error } = await supabase
               .from("profiles")
               .select("*")
               .eq("id", session.user.id)
               .single();
+
+            if (error) {
+              console.warn('Profile fetch error:', error);
+            }
+
             if (isMounted) {
               setProfile(profileData);
             }
