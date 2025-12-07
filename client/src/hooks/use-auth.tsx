@@ -28,9 +28,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const initAuth = async () => {
       try {
-        // Set a timeout to prevent infinite loading
+        // Set a longer timeout for auth initialization (15 seconds)
+        // This allows for network latency to Supabase
         const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Auth initialization timeout')), 5000)
+          setTimeout(() => reject(new Error('Auth initialization timeout after 15s')), 15000)
         );
 
         const sessionPromise = supabase.auth.getSession();
