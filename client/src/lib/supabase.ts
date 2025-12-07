@@ -1,47 +1,73 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 let supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 let supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export let isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+export const isSupabaseConfiguredAtBuild = Boolean(supabaseUrl && supabaseAnonKey);
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn(
-    'Supabase environment variables not set at build time. ' +
-    'Attempting to fetch from server...'
-  );
-}
+let supabaseInstance: SupabaseClient | null = null;
+let initializationPromise: Promise<void> | null = null;
 
-// Initialize with build-time env vars or fetch from server
-let supabaseInstance = createClient(
-  supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder-anon-key'
-);
-
-// Try to fetch from server if not configured
-const initializeSupabase = async () => {
-  if (supabaseUrl && supabaseAnonKey) {
-    return; // Already configured
+// Initialize Supabase with fallback to server config
+const ensureSupabaseInitialized = async () => {
+  if (supabaseInstance) {
+    return;
   }
 
-  try {
-    const response = await fetch('/api/config');
-    const config = await response.json();
+  if (initializationPromise) {
+    return initializationPromise;
+  }
 
-    if (config.supabaseUrl && config.supabaseAnonKey) {
-      console.log('Supabase config fetched from server');
+  initializationPromise = (async () => {
+    try {
+      // Use build-time env vars if available
+      if (supabaseUrl && supabaseAnonKey) {
+        console.log('Using Supabase config from build-time environment');
+        supabaseInstance = createClient(supabaseUrl, supabaseAnonKey);
+        return;
+      }
+
+      // Otherwise fetch from server
+      console.log('Fetching Supabase config from server...');
+      const response = await fetch('/api/config');
+      const config = await response.json();
+
+      if (!config.supabaseUrl || !config.supabaseAnonKey) {
+        throw new Error('Server did not provide Supabase configuration');
+      }
+
       supabaseUrl = config.supabaseUrl;
       supabaseAnonKey = config.supabaseAnonKey;
-      isSupabaseConfigured = true;
-
+      console.log('Supabase config fetched from server');
       supabaseInstance = createClient(supabaseUrl, supabaseAnonKey);
+    } catch (err) {
+      console.error('Failed to initialize Supabase:', err);
+      // Create a dummy instance to prevent crashes
+      supabaseInstance = createClient(
+        'https://placeholder.supabase.co',
+        'placeholder-key'
+      );
     }
-  } catch (err) {
-    console.error('Failed to fetch Supabase config:', err);
-  }
+  })();
+
+  return initializationPromise;
 };
 
-// Start initialization immediately
-initializeSupabase();
+// Export a getter that ensures initialization
+export const getSupabase = async (): Promise<SupabaseClient> => {
+  await ensureSupabaseInitialized();
+  return supabaseInstance!;
+};
 
-export const supabase = supabaseInstance;
+// For backward compatibility, create a proxy that initializes on first use
+export const supabase = new Proxy({} as SupabaseClient, {
+  get: (target, prop) => {
+    if (!supabaseInstance) {
+      throw new Error(
+        'Supabase not initialized. Call ensureSupabaseInitialized() first. ' +
+        'This should not happen in normal usage.'
+      );
+    }
+    return (supabaseInstance as any)[prop];
+  },
+});
